@@ -1,3 +1,4 @@
+mod hermes;
 mod sidecar;
 
 use tauri::menu::{CheckMenuItemBuilder, MenuBuilder, MenuItemBuilder};
@@ -232,6 +233,7 @@ pub fn run() {
             let _ = tray.set_icon_as_template(true);
 
             sidecar::start(app.handle().clone());
+            hermes::ensure_running(app.handle().clone());
 
             Ok(())
         })

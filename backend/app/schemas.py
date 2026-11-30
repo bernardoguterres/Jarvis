@@ -35,6 +35,14 @@ class ConversationRead(BaseModel):
     archived_at: datetime | None
 
 
+class ConversationRename(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+
+class ConversationPermanentDelete(BaseModel):
+    confirm: str = Field(min_length=1, max_length=32)
+
+
 class MessageCreate(BaseModel):
     role: str = Field(default="user")
     content: str = Field(min_length=1, max_length=MAX_MESSAGE_LENGTH)

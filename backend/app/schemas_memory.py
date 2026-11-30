@@ -138,6 +138,29 @@ class StructuredRecordRead(BaseModel):
     archived_at: datetime | None
 
 
+class StructuredRecordEdit(BaseModel):
+    """Fields left out keep their current value. The record type and
+    domain cannot be changed by an edit."""
+
+    occurred_at: datetime | None = None
+    payload: dict | None = None
+    sensitivity: str | None = None
+    change_reason: str | None = Field(default=None, max_length=300)
+
+
+class StructuredRecordVersionRead(BaseModel):
+    version_number: int
+    occurred_at: datetime
+    payload: dict
+    sensitivity: str
+    change_reason: str | None
+    replaced_at: datetime
+
+
+class StructuredRecordPermanentDelete(BaseModel):
+    confirm: str = Field(min_length=1, max_length=32)
+
+
 class ContextSnapshotRead(BaseModel):
     id: str
     agent_run_id: str

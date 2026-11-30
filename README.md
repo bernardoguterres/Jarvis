@@ -418,10 +418,10 @@ this README on purpose; see `docs/ARCHITECTURE.md` §§7-8, §14, and §24
   against every provider.
 * Outstanding: a full VoiceOver pass and real-viewport inspection at a
   few fixed sizes, blocked on manual acceptance, not any known code issue.
-* Structured records can be created, listed and archived, not edited,
-  unarchived or permanently deleted, and conversations and messages have
-  no delete. These are known gaps against the "review, edit, archive or
-  delete" goal in project rules §19, not hidden behavior.
+* Structured records can be edited (the previous state is kept as
+  history), archived, restored and permanently deleted; conversations can
+  be renamed, archived, restored and permanently deleted (D126). A single
+  message cannot be deleted on its own.
 
 ## Explicitly out of scope
 

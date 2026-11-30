@@ -228,6 +228,50 @@ def _retrieve_document_citations(
     return chunk_ids, "\n".join(lines)
 
 
+def _session_richness(s) -> tuple:
+    duration = (s.end_time - s.start_time).total_seconds()
+    return (
+        s.average_heart_rate_bpm is not None,
+        s.distance_km is not None,
+        s.calories_kcal is not None,
+        duration,
+    )
+
+
+def _same_workout(a, b) -> bool:
+    """Two exercise sessions of the same activity type whose times overlap
+    by at least half of the shorter one. This is what happens when a watch
+    and a phone both send the same run to Google Health (D126)."""
+    if a.session_type != "exercise" or b.session_type != "exercise":
+        return False
+    if (a.activity_type or "").strip().lower() != (b.activity_type or "").strip().lower() or not a.activity_type:
+        return False
+    overlap = (min(a.end_time, b.end_time) - max(a.start_time, b.start_time)).total_seconds()
+    shorter = min((a.end_time - a.start_time).total_seconds(), (b.end_time - b.start_time).total_seconds())
+    return shorter > 0 and overlap >= shorter / 2
+
+
+def _collapse_duplicate_sessions(sessions: list) -> list[tuple]:
+    """Groups recordings of the same workout, keeping input order. Each
+    group's primary is the most complete recording (heart rate, then
+    distance, then calories, then the longer one); the others are kept as
+    duplicates so the prompt can say the workout was recorded twice
+    instead of listing two workouts. Sleep sessions are never merged."""
+    groups: list[list] = []
+    for s in sessions:
+        for group in groups:
+            if any(_same_workout(s, member) for member in group):
+                group.append(s)
+                break
+        else:
+            groups.append([s])
+    result = []
+    for group in groups:
+        primary = max(group, key=_session_richness)
+        result.append((primary, [m for m in group if m is not primary]))
+    return result
+
+
 def _retrieve_google_health_context(session: Session, days: int) -> tuple[list[str], str | None]:
     """Compact, BODY-only Google Health context: recent daily summaries and
     a couple of recent sleep/exercise sessions, never raw time-series
@@ -246,9 +290,12 @@ def _retrieve_google_health_context(session: Session, days: int) -> tuple[list[s
     session_stmt = (
         select(GoogleHealthSession)
         .order_by(GoogleHealthSession.end_time.desc())
-        .limit(MAX_GOOGLE_HEALTH_RECENT_SESSIONS)
+        .limit(MAX_GOOGLE_HEALTH_RECENT_SESSIONS * 2)
     )
-    recent_sessions = list(session.execute(session_stmt).scalars().all())
+    recent_groups = _collapse_duplicate_sessions(list(session.execute(session_stmt).scalars().all()))[
+        :MAX_GOOGLE_HEALTH_RECENT_SESSIONS
+    ]
+    recent_sessions = [primary for primary, _ in recent_groups]
 
     if not rows and not recent_sessions:
         return [], None
@@ -320,7 +367,7 @@ def _retrieve_google_health_context(session: Session, days: int) -> tuple[list[s
         lines.append("Most recent value of metrics not recorded in the days above:")
         lines.extend(older_values)
 
-    def _session_line(s: GoogleHealthSession) -> str:
+    def _session_line(s: GoogleHealthSession, duplicates: list[GoogleHealthSession] | None = None) -> str:
         source = f" via {s.source_platform}" if s.source_platform else ""
         if s.session_type == "sleep":
             return (
@@ -335,18 +382,24 @@ def _retrieve_google_health_context(session: Session, days: int) -> tuple[list[s
             extras += f", {s.calories_kcal:.0f} kcal"
         if s.average_heart_rate_bpm is not None:
             extras += f", avg hr {s.average_heart_rate_bpm:.0f}"
+        also = ""
+        for dup in duplicates or []:
+            dup_min = int((dup.end_time - dup.start_time).total_seconds() // 60)
+            dup_km = f" {dup.distance_km:.2f} km in" if dup.distance_km is not None else ""
+            dup_source = f" via {dup.source_platform}" if dup.source_platform else ""
+            also += f" (same workout also recorded{dup_source} as{dup_km} {dup_min}m)"
         return (
             f"- exercise {s.start_time.date().isoformat()} ({s.activity_type or 'unknown type'}, {dur_min}m{extras})"
-            f"{source}"
+            f"{source}{also}"
         )
 
     if recent_sessions:
         lines.append("Recent sessions:")
-        lines.extend(_session_line(s) for s in recent_sessions)
+        lines.extend(_session_line(primary, dups) for primary, dups in recent_groups)
 
     # The latest session of each other activity type, so "how far was my
     # last run" works even when several walks came after it.
-    shown_session_ids = {s.id for s in recent_sessions}
+    shown_session_ids = {s.id for group in recent_groups for s in (group[0], *group[1])}
     shown_types = {s.activity_type for s in recent_sessions if s.session_type != "sleep"}
     type_rows = session.execute(
         select(GoogleHealthSession.activity_type)
@@ -359,14 +412,18 @@ def _retrieve_google_health_context(session: Session, days: int) -> tuple[list[s
     for activity_type in type_rows:
         if activity_type in shown_types:
             continue
-        latest_of_type = session.execute(
-            select(GoogleHealthSession)
-            .where(GoogleHealthSession.activity_type == activity_type, GoogleHealthSession.session_type != "sleep")
-            .order_by(GoogleHealthSession.end_time.desc())
-            .limit(1)
-        ).scalar_one_or_none()
-        if latest_of_type is not None and latest_of_type.id not in shown_session_ids:
-            per_type.append(_session_line(latest_of_type))
+        latest_of_type = _collapse_duplicate_sessions(
+            list(
+                session.execute(
+                    select(GoogleHealthSession)
+                    .where(GoogleHealthSession.activity_type == activity_type, GoogleHealthSession.session_type != "sleep")
+                    .order_by(GoogleHealthSession.end_time.desc())
+                    .limit(3)
+                ).scalars().all()
+            )
+        )[:1]
+        if latest_of_type and latest_of_type[0][0].id not in shown_session_ids:
+            per_type.append(_session_line(*latest_of_type[0]))
     if per_type:
         lines.append("Latest session of each other activity type:")
         lines.extend(per_type)

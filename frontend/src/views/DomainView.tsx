@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
-  archiveStructuredRecord,
   createConversation,
   createMemory,
   createMessage,
@@ -29,6 +28,8 @@ import AddToMissionFocusButton from "../components/AddToMissionFocusButton";
 import FocusOnThisButton from "../components/FocusOnThisButton";
 import DomainEmblem from "../components/DomainEmblem";
 import MemoryItemCard from "../components/MemoryItemCard";
+import ConversationList from "../components/ConversationList";
+import StructuredRecordItem from "../components/StructuredRecordItem";
 import VoiceStateIndicator from "../components/VoiceStateIndicator";
 import VoiceCaptureOverlay from "../components/voice/VoiceCaptureOverlay";
 import { useVoiceCapture } from "../hooks/useVoiceCapture";
@@ -44,7 +45,6 @@ import {
   type PendingTurn,
 } from "../turnSubmission";
 import { MiniCoreIndicator, ConsoleModule, ContextRail, TechnicalDetails } from "../components/console/Console";
-import { formatDateTime } from "../formatDateTime";
 
 interface DomainViewProps {
   slug: string;
@@ -134,7 +134,7 @@ function DomainView({ slug, onBack, onSystemCommand, onSearchThisDomain }: Domai
       const [summaryData, memories, recordList] = await Promise.all([
         getDomainSummary(slug),
         listMemories({ scope: "domain", domain_id: domainId }),
-        listStructuredRecords(slug),
+        listStructuredRecords(slug, { include_archived: true }),
       ]);
       if (mountedRef.current) {
         setSummaryState(summaryData);
@@ -435,16 +435,10 @@ function DomainView({ slug, onBack, onSystemCommand, onSearchThisDomain }: Domai
     }
   }
 
-  async function handleArchiveRecord(recordId: string) {
-    try {
-      await archiveStructuredRecord(recordId);
-      if (domain) await refreshMemoryData(domain.id);
-    } catch {
-      setError("Could not archive this record.");
-    }
-  }
-
   const isBusy = saving || sendingToJarvis;
+  const activeConversationCount = conversations.filter((c) => c.archived_at === null).length;
+  const activeRecords = records.filter((r) => r.archived_at === null);
+  const archivedRecords = records.filter((r) => r.archived_at !== null);
   const recordTypesForDomain = RECORD_TYPES_BY_SLUG[slug] ?? [];
 
   return (
@@ -476,9 +470,9 @@ function DomainView({ slug, onBack, onSystemCommand, onSearchThisDomain }: Domai
           <span className="console-eyebrow">Domain</span>
           <h1>{domain?.name ?? slug.toUpperCase()}</h1>
           <p className="console-description">{domain?.description}</p>
-          {(domainMemories.length > 0 || conversations.length > 0) && (
+          {(domainMemories.length > 0 || activeConversationCount > 0) && (
             <div className="console-header-meta">
-              <span>{conversations.length} conversation{conversations.length === 1 ? "" : "s"}</span>
+              <span>{activeConversationCount} conversation{activeConversationCount === 1 ? "" : "s"}</span>
               <span>{domainMemories.length} memor{domainMemories.length === 1 ? "y" : "ies"}</span>
             </div>
           )}
@@ -509,20 +503,14 @@ function DomainView({ slug, onBack, onSystemCommand, onSearchThisDomain }: Domai
       <div className="cockpit-main conversation-panel">
         <section className="conversation-list" aria-label="Conversations">
           <h2>Conversations</h2>
-          <ul>
-            {conversations.map((conversation) => (
-              <li key={conversation.id}>
-                <button
-                  type="button"
-                  aria-current={selectedConversationId === conversation.id}
-                  onClick={() => setSelectedConversationId(conversation.id)}
-                >
-                  {conversation.title || "Untitled conversation"}
-                </button>
-              </li>
-            ))}
-            {conversations.length === 0 && <li className="empty-hint">No conversations yet.</li>}
-          </ul>
+          <ConversationList
+            conversations={conversations}
+            selectedId={selectedConversationId}
+            onSelect={setSelectedConversationId}
+            onUpdated={(updated) => setConversations((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))}
+            onRemoved={(id) => setConversations((prev) => prev.filter((c) => c.id !== id))}
+            emptyText="No conversations yet."
+          />
 
           <form className="new-conversation-form" onSubmit={handleCreateConversation}>
             <label htmlFor="new-conversation-title" className="sr-only">
@@ -740,32 +728,47 @@ function DomainView({ slug, onBack, onSystemCommand, onSearchThisDomain }: Domai
 
         <ConsoleModule title={`${domain?.name ?? ""} records`.trim()} ariaLabel="Structured records">
           <ul>
-            {records.map((record) => (
-              <li key={record.id}>
-                [{record.record_type}] {formatDateTime(record.occurred_at, record.occurred_at)}: {JSON.stringify(record.payload)}{" "}
-                <button type="button" onClick={() => handleArchiveRecord(record.id)}>
-                  Archive
-                </button>{" "}
-                {MISSION_FOCUS_ELIGIBLE_RECORD_TYPES.includes(record.record_type) && (
-                  <>
-                    <AddToMissionFocusButton
-                      sourceType={record.record_type as "life_task" | "path_deadline" | "build_checkpoint"}
-                      sourceId={record.id}
-                      existingPin={missionFocusPins.find(
-                        (p) => p.source_type === record.record_type && p.source_id === record.id,
-                      )}
-                      onChanged={() => domain && refreshMemoryData(domain.id)}
-                    />{" "}
-                    <FocusOnThisButton
-                      sourceType={record.record_type as "life_task" | "path_deadline" | "build_checkpoint"}
-                      sourceId={record.id}
-                    />
-                  </>
-                )}
-              </li>
+            {activeRecords.map((record) => (
+              <StructuredRecordItem
+                key={record.id}
+                record={record}
+                onChanged={() => domain && refreshMemoryData(domain.id)}
+                extraActions={
+                  MISSION_FOCUS_ELIGIBLE_RECORD_TYPES.includes(record.record_type) && (
+                    <>
+                      <AddToMissionFocusButton
+                        sourceType={record.record_type as "life_task" | "path_deadline" | "build_checkpoint"}
+                        sourceId={record.id}
+                        existingPin={missionFocusPins.find(
+                          (p) => p.source_type === record.record_type && p.source_id === record.id,
+                        )}
+                        onChanged={() => domain && refreshMemoryData(domain.id)}
+                      />
+                      <FocusOnThisButton
+                        sourceType={record.record_type as "life_task" | "path_deadline" | "build_checkpoint"}
+                        sourceId={record.id}
+                      />
+                    </>
+                  )
+                }
+              />
             ))}
-            {records.length === 0 && <li className="empty-hint">No records yet.</li>}
+            {activeRecords.length === 0 && <li className="empty-hint">No records yet.</li>}
           </ul>
+          {archivedRecords.length > 0 && (
+            <details className="archived-records">
+              <summary>Archived records ({archivedRecords.length})</summary>
+              <ul>
+                {archivedRecords.map((record) => (
+                  <StructuredRecordItem
+                    key={record.id}
+                    record={record}
+                    onChanged={() => domain && refreshMemoryData(domain.id)}
+                  />
+                ))}
+              </ul>
+            </details>
+          )}
           {recordTypesForDomain.length > 0 && (
             <form onSubmit={handleCreateRecord} className="memory-create-form">
               <select aria-label="Record type" value={recordType} onChange={(e) => setRecordType(e.target.value as RecordType)}>

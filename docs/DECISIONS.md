@@ -1759,3 +1759,21 @@ After Google Calendar and Health were reconnected, a set of everyday questions w
 - VO2 max, blood oxygen and breathing rate join the metrics whose latest value is reported with its date when it falls outside the shown days, as weight already was (D120).
 
 Nothing else about BODY's scope changed: Google Health data still appears only when BODY is the conversation's domain or is included for the turn.
+
+## D126: Edit, restore and delete records and conversations; one entry per workout
+
+Bernardo asked for the three remaining gaps to be closed.
+
+**Records.** Until now a structured record could be created and archived but not corrected, brought back or removed, which fell short of "review, edit, archive or delete saved information" in project rules §19.
+- `POST /api/records/{id}/edit` takes any of `occurred_at`, `payload`, `sensitivity` and a `change_reason`. The payload is validated against the record's own type, and the type and domain can never change. Before the row is updated, its previous state is copied into the new `structured_record_versions` table (migration 0021), numbered from 1 per record, so an edit never silently loses what the record said (§7). An edit that changes nothing writes no version.
+- `POST /api/records/{id}/unarchive` restores an archived record. `GET /api/records/{id}/history` lists its earlier versions.
+- `POST /api/records/{id}/delete` removes a record and its history for good. It only works on an archived record, needs the typed word "delete", and takes a `pre_delete` backup first, the same safeguards memories use. A Mission Focus pin or Research/Decision evidence pointing at a deleted record stays and reports the source as unavailable, as it already did for archived ones.
+- Every change re-syncs the record's Recall entry, so an edited title is searchable under its new wording and an archived or deleted record leaves Recall.
+- In a domain's records list each record now has Edit (date and time plus the JSON details), Archive, History and, under a collapsed "Archived records" section, Restore and Delete permanently.
+
+**Conversations.** Conversations already had an `archived_at` column but nothing set it.
+- `POST /api/conversations/{id}/rename`, `/archive`, `/unarchive` and `/delete` were added. Archiving hides the conversation and its messages from Recall; restoring brings them back.
+- Delete works only on an archived conversation, needs the typed word "delete", refuses with 409 while a reply is still being generated, and takes a `pre_delete` backup. It removes the messages, agent runs and their context snapshots. Memories and records saved from one of its messages are kept, with their link back cleared by the existing `SET NULL` foreign keys.
+- A shared `ConversationList` component, used by General Conversation and every domain, shows Rename and Archive under the open conversation and an "Archived" section with Restore and Delete permanently. The domain header's conversation count leaves archived ones out.
+
+**Workouts recorded twice.** A watch and a phone can both send the same run to Google Health, which Jarvis then listed as two runs. In the prompt, exercise sessions of the same activity type whose times overlap by at least half of the shorter one are now shown once, using the most complete recording (heart rate, then distance, then calories, then the longer one), with "same workout also recorded via X as N km in M min" added. Sleep sessions are never merged, and two separate runs on the same day stay separate. The stored sessions are not changed; this only affects what the model is told.

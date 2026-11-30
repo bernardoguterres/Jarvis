@@ -1788,3 +1788,15 @@ The native shell already owns process lifecycle (project rules §4), so the chec
 - Quitting Jarvis never stops Hermes. It is a separate service that may have been started by hand, and the old manual workflow also left it running.
 - Nothing is registered as a login item or launchd service, and Hermes's own `gateway install` was deliberately not used for the same reason. `JARVIS_HERMES_AUTOSTART=0` turns the behaviour off.
 - The browser dev workflow (`scripts/jarvisctl.sh`) is unchanged.
+
+## D128: Hermes updated to 0.23.5; the jarvis profile keeps its own gateway
+
+Bernardo asked to run `hermes update` to clear the gateway log's warning that its SQLite (3.42, from the python.org Python 3.11 that Hermes ran on) has the WAL-reset corruption bug. Hermes was handling that safely by not using WAL, so it was a notice, not a fault.
+
+What the update involved:
+- `hermes update --backup` took Hermes's own full pre-update backup (`~/.hermes/backups/pre-update-2026-11-30-224600.zip`) and a copy of the profile config was kept in `~/.hermes/profiles/jarvis/backups/config/`. The new code was pulled, but the step that downloads Hermes's own Python runtime failed with `CERTIFICATE_VERIFY_FAILED`: the python.org Python had never had its certificate bundle installed. Rerunning the dependency step as `SSL_CERT_FILE=/etc/ssl/cert.pem hermes pm repair`, which points at macOS's own certificate list for that one command, finished it. Hermes now runs on its own Python 3.14 with SQLite 3.53, and the warning is gone.
+- The update moved Hermes's launcher, so `~/.local/bin/jarvis` was regenerated with `hermes profile alias jarvis` to point at it. The D127 autostart finds the wrapper at the same path and needed no change.
+- Hermes 0.23 runs one gateway per machine by default and refused `jarvis gateway run`. Jarvis's architecture is one dedicated profile with its own local API (project rules §11), so `gateway.standalone: true` was set on the `jarvis` profile, which is Hermes's documented way to keep a per-profile gateway. Hermes calls this a temporary compatibility setting; if a later Hermes removes it, the profile will need to move to the shared host gateway (`hermes gateway migrate --multiplex`), and the autostart command will change with it.
+- The update enabled the `qqbot` and `weixin` messaging plugins by default. Both were disabled on the `jarvis` profile, which uses no messaging platforms.
+
+Checked afterwards, through the installed app's own autostart: the gateway reports version 0.23.5, the model is still `gpt-6.1-terra`, every Hermes toolset is still disabled for the API server (0 of 26), the log has no errors, and a real Jarvis turn succeeded.

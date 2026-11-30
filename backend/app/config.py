@@ -34,7 +34,7 @@ class Settings(BaseSettings):
     # model` / `jarvis setup model`). Update this label to match whenever
     # that changes; nothing else in this codebase needs to.
     hermes_base_url: str = "http://127.0.0.1:8642"
-    hermes_model: str = "openai-codex/gpt-5.6-terra"
+    hermes_model: str = "openai-codex/gpt-6.1-terra"
     hermes_request_timeout_seconds: float = 30.0
     hermes_max_context_messages: int = 20
     hermes_api_bearer_token: str = ""

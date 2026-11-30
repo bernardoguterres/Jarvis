@@ -102,7 +102,7 @@ def test_agent_status_available_and_configured(client_with_fake_provider: TestCl
     body = resp.json()
     assert body["hermes_available"] is True
     assert body["model_configured"] is True
-    assert body["model"] == "openai-codex/gpt-5.6-terra"
+    assert body["model"] == "openai-codex/gpt-6.1-terra"
     assert body["provider"] == "fake"
 
 

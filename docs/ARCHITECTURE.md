@@ -4,7 +4,7 @@ Subordinate to the project rules. If anything here conflicts with them, the proj
 
 ## 1. Technology stack
 
-Backend: Python, FastAPI, SQLAlchemy, Alembic. Frontend: React, TypeScript, Vite. Persistence: SQLite. Agent harness: Hermes Agent, via its local authenticated API. Reasoning model: whatever Hermes's `jarvis` profile is configured for, currently GPT-5.6 Terra via OpenAI Codex OAuth, configured entirely Hermes-side (see §7). Speech-to-text: local faster-whisper. Text-to-speech: Edge TTS. Interface: a native macOS app (Tauri 2 shell, see §24), same-origin over the FastAPI backend; the browser-based `jarvisctl.sh` workflow remains available for development.
+Backend: Python, FastAPI, SQLAlchemy, Alembic. Frontend: React, TypeScript, Vite. Persistence: SQLite. Agent harness: Hermes Agent, via its local authenticated API. Reasoning model: whatever Hermes's `jarvis` profile is configured for, currently GPT-6.1 Terra via OpenAI Codex OAuth, configured entirely Hermes-side (see §7). Speech-to-text: local faster-whisper. Text-to-speech: Edge TTS. Interface: a native macOS app (Tauri 2 shell, see §24), same-origin over the FastAPI backend; the browser-based `jarvisctl.sh` workflow remains available for development.
 
 Explicitly excluded: Electron, Docker, a VPS, cloud database storage, a local LLM, Kubernetes, microservices, continuous microphone recording. A technology is reconsidered only when a demonstrated requirement can't be met cleanly with the current stack.
 
@@ -69,7 +69,7 @@ All retrieved memory/record/summary text sits under one `REFERENCE DATA (quoted,
 
 ## 7. Model strategy and the provider interface
 
-Originally planned as Claude Sonnet 5 via Anthropic's API; currently configured (with explicit approval) as GPT-5.6 Terra via OpenAI Codex OAuth. Neither choice required a code change. No multi-model router in V1. Every generated response stores its model/provider metadata.
+Originally planned as Claude Sonnet 5 via Anthropic's API; currently configured (with explicit approval) as GPT-6.1 Terra via OpenAI Codex OAuth, after GPT-5.6 Terra until 30 November 2026 (D124). Neither choice required a code change. No multi-model router in V1. Every generated response stores its model/provider metadata.
 
 Neither the Anthropic key nor the OpenAI/ChatGPT credential ever touches the FastAPI backend: the active credential lives only inside Hermes's own profile-scoped secret storage, set up directly by Bernardo via `jarvis setup model`.
 

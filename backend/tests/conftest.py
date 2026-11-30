@@ -168,7 +168,7 @@ class FakeProvider:
     def __init__(self) -> None:
         self.available = True
         self.configured = True
-        self.model = "openai-codex/gpt-5.6-terra"
+        self.model = "openai-codex/gpt-6.1-terra"
         self.response_content = "This is a fake Jarvis response."
         self.usage_input_tokens: int | None = 12
         self.usage_output_tokens: int | None = 8

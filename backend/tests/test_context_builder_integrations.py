@@ -249,7 +249,7 @@ def test_body_context_reports_older_latest_values_and_latest_run(db_session: Ses
     recent walks fill the recent-sessions list."""
     _connect(db_session, "google_health")
     today = date.today()
-    for offset in range(3):
+    for offset in range(8):
         db_session.add(GoogleHealthDailySummary(date=today - timedelta(days=offset), steps=10000 + offset, heart_rate_avg_bpm=77.557))
     db_session.add(GoogleHealthDailySummary(date=today - timedelta(days=40), weight_kg=70.04))
     now = datetime.now(timezone.utc)
@@ -278,7 +278,31 @@ def test_body_context_reports_older_latest_values_and_latest_run(db_session: Ses
     assert "(Run, 49m, 9.66 km)" in prompt
     assert "hr_avg=78" in prompt and "hr_avg=77.5" not in prompt
     # The older weigh-in's summary is recorded in the snapshot for audit.
-    assert len(package.snapshot.google_health_summary_ids) == 4
+    assert len(package.snapshot.google_health_summary_ids) == 8
+
+
+def test_body_context_covers_a_week_and_extra_metrics(db_session: Session) -> None:
+    """D125: a week of daily summaries is shown so "past week" questions can
+    be answered, along with distance, sleep efficiency, blood oxygen,
+    breathing rate and VO2 max. An older VO2 max reading is reported with
+    its date."""
+    _connect(db_session, "google_health")
+    today = date.today()
+    for offset in range(9):
+        db_session.add(GoogleHealthDailySummary(
+            date=today - timedelta(days=offset), steps=1000 + offset, distance_km=7.25,
+            sleep_efficiency=97, oxygen_saturation_avg_percent=97.31, respiratory_rate_breaths_per_min=14.24,
+        ))
+    db_session.add(GoogleHealthDailySummary(date=today - timedelta(days=20), vo2_max=52.399))
+    db_session.commit()
+    body = db_session.query(Domain).filter_by(slug="body").one()
+    prompt = context_builder.build_context(
+        db_session, conversation=_conversation(db_session, body), domain=body, additional_domain_ids=[], query_text="how did I sleep this week", max_recent_messages=5
+    ).system_prompt
+    assert "steps=1006" in prompt and "steps=1007" not in prompt
+    assert "distance_km=7.2" in prompt or "distance_km=7.3" in prompt
+    assert "sleep_efficiency_pct=97" in prompt and "spo2_pct=97.3" in prompt and "breathing_rate=14.2" in prompt
+    assert f"vo2_max=52.4 (recorded {(today - timedelta(days=20)).isoformat()})" in prompt
 
 
 def test_body_context_omits_older_values_already_shown(db_session: Session) -> None:

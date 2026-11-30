@@ -1748,3 +1748,14 @@ On 2026-11-14 Bernardo ran the remaining manual checks in the installed Jarvis.a
 
 Bernardo asked to move from GPT-5.6 Terra to a current GPT-6.1 or 6.2 Luna or Terra model. Each candidate was tried with a one-line prompt through the `jarvis` Hermes profile on his ChatGPT sign-in: `gpt-6.1-terra` answered, while `gpt-6.2-terra`, `gpt-6.2-luna` and `gpt-6.1-luna` were refused ("not supported when using Codex with a ChatGPT account"). The profile's `model.default` was set to `gpt-6.1-terra` with `jarvis config set` (previous config kept as `config.yaml.bak.20261130_gpt56terra`) and the gateway restarted; Hermes's log shows turns running on `gpt-6.1-terra`. As in Phase 3, nothing in Jarvis sends a model name to Hermes. The only code change is the `hermes_model` label in `backend/app/config.py`, which is recorded with each reply and shown as the current model; it now reads `openai-codex/gpt-6.1-terra`. Replies saved before the switch keep their old label, which was accurate for them.
 
+
+## D125: A week of Google Health data, with blood oxygen, breathing rate and VO2 max
+
+After Google Calendar and Health were reconnected, a set of everyday questions was asked through a General Conversation turn: this week's calendar, recent sleep, the latest run, the latest body measurements, steps against a weekly average, and whether to rest the next day. All were answered from synced data on GPT-6.1 Terra. Two fell short. Only three days of daily summaries were in context, so Jarvis could not give a weekly sleep or step average. VO2 max and blood oxygen were synced but never sent to the model, so Jarvis said it had neither.
+
+**What changed** in `backend/app/context_builder.py`:
+- `MAX_GOOGLE_HEALTH_DAYS_IN_CONTEXT` is now 7 instead of 3.
+- Each day's line also shows `distance_km`, `sleep_efficiency_pct`, `spo2_pct`, `breathing_rate` and `vo2_max` when present.
+- VO2 max, blood oxygen and breathing rate join the metrics whose latest value is reported with its date when it falls outside the shown days, as weight already was (D120).
+
+Nothing else about BODY's scope changed: Google Health data still appears only when BODY is the conversation's domain or is included for the turn.

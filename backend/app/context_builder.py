@@ -26,7 +26,7 @@ from app.providers.base import TurnMessage
 from app.structured_record_service import payload_dict
 
 MAX_DOCUMENT_CITATIONS = 4
-MAX_GOOGLE_HEALTH_DAYS_IN_CONTEXT = 3
+MAX_GOOGLE_HEALTH_DAYS_IN_CONTEXT = 7
 MAX_GOOGLE_HEALTH_RECENT_SESSIONS = 4
 MAX_GOOGLE_HEALTH_ACTIVITY_TYPES = 8
 
@@ -41,6 +41,9 @@ _GOOGLE_HEALTH_DAILY_METRICS = (
     ("sleep_minutes_asleep", "sleep_min"),
     ("weight_kg", "weight_kg"),
     ("body_fat_percent", "body_fat_pct"),
+    ("vo2_max", "vo2_max"),
+    ("oxygen_saturation_avg_percent", "spo2_pct"),
+    ("respiratory_rate_breaths_per_min", "breathing_rate"),
 )
 MAX_CALENDAR_EVENTS_IN_CONTEXT = 15
 
@@ -257,7 +260,8 @@ def _retrieve_google_health_context(session: Session, days: int) -> tuple[list[s
 
     def _fmt(column: str, value: object) -> str:
         if isinstance(value, float):
-            return f"{value:.1f}" if column in ("weight_kg", "body_fat_percent") else f"{value:.0f}"
+            one_decimal = ("weight_kg", "body_fat_percent", "vo2_max", "oxygen_saturation_avg_percent", "respiratory_rate_breaths_per_min")
+            return f"{value:.1f}" if column in one_decimal else f"{value:.0f}"
         return str(value)
 
     lines = [f"Google Health daily summaries{staleness}:"]
@@ -265,6 +269,8 @@ def _retrieve_google_health_context(session: Session, days: int) -> tuple[list[s
         parts = [f"{row.date.isoformat()}:"]
         if row.steps is not None:
             parts.append(f"steps={row.steps}")
+        if row.distance_km is not None:
+            parts.append(f"distance_km={row.distance_km:.1f}")
         if row.active_calories_kcal is not None:
             parts.append(f"active_kcal={row.active_calories_kcal:.0f}")
         if row.heart_rate_avg_bpm is not None:
@@ -275,6 +281,14 @@ def _retrieve_google_health_context(session: Session, days: int) -> tuple[list[s
             parts.append(f"hrv_ms={row.hrv_daily_rmssd_ms:.0f}")
         if row.sleep_minutes_asleep is not None:
             parts.append(f"sleep_min={row.sleep_minutes_asleep}")
+        if row.sleep_efficiency is not None:
+            parts.append(f"sleep_efficiency_pct={row.sleep_efficiency}")
+        if row.oxygen_saturation_avg_percent is not None:
+            parts.append(f"spo2_pct={row.oxygen_saturation_avg_percent:.1f}")
+        if row.respiratory_rate_breaths_per_min is not None:
+            parts.append(f"breathing_rate={row.respiratory_rate_breaths_per_min:.1f}")
+        if row.vo2_max is not None:
+            parts.append(f"vo2_max={row.vo2_max:.1f}")
         if row.weight_kg is not None:
             parts.append(f"weight_kg={row.weight_kg:.1f}")
         if row.body_fat_percent is not None:

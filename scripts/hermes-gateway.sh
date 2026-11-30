@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Manage the dedicated 'jarvis' Hermes profile's local API server gateway.
-# Runs manually in the foreground/background for this dev session only —
-# does NOT install a persistent login-startup service (that belongs to a
-# later phase). Requires the 'jarvis' wrapper (hermes -p jarvis) on PATH.
+# Runs manually in the foreground/background. The installed Jarvis.app starts
+# the gateway itself when it is not running (D127); neither installs a
+# login item. Requires the `jarvis` wrapper (hermes -p jarvis) on PATH.
 set -euo pipefail
 
 usage() {

@@ -1777,3 +1777,14 @@ Bernardo asked for the three remaining gaps to be closed.
 - A shared `ConversationList` component, used by General Conversation and every domain, shows Rename and Archive under the open conversation and an "Archived" section with Restore and Delete permanently. The domain header's conversation count leaves archived ones out.
 
 **Workouts recorded twice.** A watch and a phone can both send the same run to Google Health, which Jarvis then listed as two runs. In the prompt, exercise sessions of the same activity type whose times overlap by at least half of the shorter one are now shown once, using the most complete recording (heart rate, then distance, then calories, then the longer one), with "same workout also recorded via X as N km in M min" added. Sleep sessions are never merged, and two separate runs on the same day stay separate. The stored sessions are not changed; this only affects what the model is told.
+
+## D127: Jarvis.app starts the Hermes gateway when it is not running
+
+The Hermes gateway never started on its own, so after a Mac restart (or after the gateway exited, as on 8 November) Jarvis opened but could not reply until `scripts/hermes-gateway.sh start-background` was run by hand. Bernardo asked for Jarvis to start it.
+
+The native shell already owns process lifecycle (project rules §4), so the check lives there, in `frontend/src-tauri/src/hermes.rs`, on a background thread started next to the backend sidecar at launch:
+- If `http://127.0.0.1:8642/health` returns Hermes's own health body, nothing happens.
+- Otherwise the shell runs `jarvis gateway run`, the same command the script uses, detached in its own process group with stdin closed and output appended to `hermes-gateway.log` in the app's log folder. An app opened from Finder does not get the shell's PATH, so the `jarvis` wrapper is looked up in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin` (or `JARVIS_HERMES_WRAPPER`), and the gateway gets a PATH with the wrapper's folder and the usual system folders. It then polls health for up to 45 seconds and logs the result.
+- Quitting Jarvis never stops Hermes. It is a separate service that may have been started by hand, and the old manual workflow also left it running.
+- Nothing is registered as a login item or launchd service, and Hermes's own `gateway install` was deliberately not used for the same reason. `JARVIS_HERMES_AUTOSTART=0` turns the behaviour off.
+- The browser dev workflow (`scripts/jarvisctl.sh`) is unchanged.

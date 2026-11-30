@@ -414,7 +414,7 @@ this README on purpose; see `docs/ARCHITECTURE.md` §§7-8, §14, and §24
   across every subsystem reachable without Hermes/OAuth) confirmed a real
   export/validate/restore round trip preserves data correctly.
 * Switching the reasoning provider needs no Jarvis code changes, by
-  construction; exercised once (Claude to GPT-5.6 Terra via Hermes), not
+  construction; exercised twice (Claude to GPT-5.6 Terra, then GPT-6.1 Terra, via Hermes), not
   against every provider.
 * Outstanding: a full VoiceOver pass and real-viewport inspection at a
   few fixed sizes, blocked on manual acceptance, not any known code issue.

@@ -1744,3 +1744,7 @@ On 2026-11-14 Bernardo ran the remaining manual checks in the installed Jarvis.a
 
 **Found while checking**: both Google integrations had stopped syncing on 21 November with `invalid_grant` ("Token has been expired or revoked"), seven days after they were connected on 14 November. That is Google's limit for an OAuth app still in Testing mode. Jarvis correctly kept their data out of turns while the connections were in error. Reconnecting in the Integrations Centre restores them for another seven days; publishing the Google Cloud OAuth app to production removes the weekly expiry.
 
+## D124: Reasoning model moved to GPT-6.1 Terra
+
+Bernardo asked to move from GPT-5.6 Terra to a current GPT-6.1 or 6.2 Luna or Terra model. Each candidate was tried with a one-line prompt through the `jarvis` Hermes profile on his ChatGPT sign-in: `gpt-6.1-terra` answered, while `gpt-6.2-terra`, `gpt-6.2-luna` and `gpt-6.1-luna` were refused ("not supported when using Codex with a ChatGPT account"). The profile's `model.default` was set to `gpt-6.1-terra` with `jarvis config set` (previous config kept as `config.yaml.bak.20261130_gpt56terra`) and the gateway restarted; Hermes's log shows turns running on `gpt-6.1-terra`. As in Phase 3, nothing in Jarvis sends a model name to Hermes. The only code change is the `hermes_model` label in `backend/app/config.py`, which is recorded with each reply and shown as the current model; it now reads `openai-codex/gpt-6.1-terra`. Replies saved before the switch keep their old label, which was accurate for them.
+

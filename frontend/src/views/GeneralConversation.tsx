@@ -20,6 +20,7 @@ import VoiceCaptureOverlay from "../components/voice/VoiceCaptureOverlay";
 import { useVoiceCapture } from "../hooks/useVoiceCapture";
 import type { ParsedCommand } from "../commands/registry";
 import { SENSITIVE_SLUGS } from "../sensitiveDomains";
+import { autoTopicDomains } from "../commands/domainTopics";
 import {
   mergeMessages,
   turnFailedMessage,
@@ -56,6 +57,7 @@ function GeneralConversation({ onBack, onSystemCommand }: GeneralConversationPro
   const [saving, setSaving] = useState(false);
   const [sendingToJarvis, setSendingToJarvis] = useState(false);
   const pendingTurnRef = useRef<PendingTurn | null>(null);
+  const [autoDomainsNote, setAutoDomainsNote] = useState<string | null>(null);
   const [lastTurnMeta, setLastTurnMeta] = useState<{ provider: string; model: string } | null>(null);
   const [runIdByMessageId, setRunIdByMessageId] = useState<Record<string, string>>({});
   const [openContextFor, setOpenContextFor] = useState<string | null>(null);
@@ -147,7 +149,11 @@ function GeneralConversation({ onBack, onSystemCommand }: GeneralConversationPro
     setSendingToJarvis(true);
     setError(null);
     try {
-      const result = await sendTurn(conversationId, content, attempt.key, selectedExtraDomains);
+      // Typed and spoken questions both add a domain they clearly name,
+      // the same way Home voice does (D123). MIND and PEOPLE never are.
+      const auto = autoTopicDomains(content, domains, { excludeSlug: undefined, alreadyIncludedIds: selectedExtraDomains });
+      const result = await sendTurn(conversationId, content, attempt.key, [...selectedExtraDomains, ...auto.ids]);
+      setAutoDomainsNote(result.status === "succeeded" ? auto.note : null);
       setMessages((prev) =>
         mergeMessages(prev, [result.user_message, ...(result.assistant_message ? [result.assistant_message] : [])]),
       );
@@ -436,6 +442,11 @@ function GeneralConversation({ onBack, onSystemCommand }: GeneralConversationPro
               {lastTurnMeta && (
                 <p className="turn-meta">
                   Last response from {lastTurnMeta.provider} · {lastTurnMeta.model}
+                </p>
+              )}
+              {autoDomainsNote && (
+                <p className="turn-meta auto-domains-note" role="status">
+                  {autoDomainsNote}
                 </p>
               )}
 

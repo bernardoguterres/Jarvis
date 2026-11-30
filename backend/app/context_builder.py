@@ -575,6 +575,10 @@ def build_context(
             )
         if extra_records:
             body_parts.append("\n".join(f"- {_render_record(r)}" for r in extra_records))
+        if not extra_memories and not extra_records:
+            # Said plainly, so the model reports "nothing stored yet" rather
+            # than asking Bernardo to include a domain that already is (D123).
+            body_parts.append(f"No {extra_domain.name} memories or records are stored yet.")
 
         add_section(
             f"Additional context — {extra_domain.name} "

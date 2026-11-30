@@ -384,3 +384,15 @@ def test_calendar_context_lists_an_event_in_two_calendars_once(db_session: Sessi
     )
     assert package.system_prompt.count("Bank holiday") == 1
     assert len(package.snapshot.calendar_event_ids) == 1
+
+
+def test_included_domain_with_nothing_stored_says_so(db_session: Session) -> None:
+    """D123: an added domain with no memories or records is reported as empty."""
+    path = db_session.query(Domain).filter_by(slug="path").one()
+    conv = Conversation(domain_id=None, title="general")
+    db_session.add(conv)
+    db_session.commit()
+    package = context_builder.build_context(
+        db_session, conversation=conv, domain=None, additional_domain_ids=[path.id], query_text="deadlines", max_recent_messages=5
+    )
+    assert "No PATH memories or records are stored yet." in package.system_prompt

@@ -389,9 +389,21 @@ def _retrieve_calendar_context(session: Session, limit: int) -> tuple[list[str],
             | (CalendarEventCache.end_date > local_now.date())
         )
         .order_by(effective_start, CalendarEventCache.id)
-        .limit(limit)
+        # Fetch extra so duplicates removed below never shorten the list.
+        .limit(limit * 2)
     )
-    rows = list(session.execute(stmt).scalars().all())
+    rows: list[CalendarEventCache] = []
+    seen: set[tuple] = set()
+    for row in session.execute(stmt).scalars().all():
+        # The same event in two selected calendars (a shared holiday
+        # calendar, say) is listed once (D122).
+        key = (row.title.strip().lower(), row.all_day, row.start_datetime, row.start_date, row.end_datetime, row.end_date)
+        if key in seen:
+            continue
+        seen.add(key)
+        rows.append(row)
+        if len(rows) == limit:
+            break
     if not rows:
         return [], None
     staleness = ""

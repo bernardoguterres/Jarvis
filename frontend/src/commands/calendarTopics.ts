@@ -23,6 +23,11 @@ const CALENDAR_TOPIC_PATTERNS: RegExp[] = [
   /\bplans (?:for|this|tomorrow|today|tonight)\b/,
   /\bcoming up\b/,
   /\b(?:when|what time) is my\b/,
+  // Planning a day without naming the calendar (D122).
+  /\bwhat (?:should|shall|can) i do (?:today|tomorrow|tonight|this|next|on)\b/,
+  /\bwhat(?:'s| is) happening (?:today|tomorrow|tonight|this|next|on)\b/,
+  /\bhow (?:does|do|is) (?:today|tomorrow|tonight|my day|my week|my weekend|the week|the weekend)(?: look| looking)?\b/,
+  /\bplan (?:my|the) (?:day|week|weekend|evening|morning|afternoon)\b/,
 ];
 
 // "Don't check my calendar" asks for the opposite, so LIFE is not added.

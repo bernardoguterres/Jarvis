@@ -167,6 +167,9 @@ describe("Global voice — Home (acceptance #2, #8, #10, #11, #12)", () => {
     ["What should I focus on today?", []],
     ["Did I sleep enough before my meeting tomorrow?", ["1", "6"]],
     ["Don't check my calendar, just give me a focus tip", []],
+    ["Do I have any interviews next week?", ["4"]],
+    ["What's the next step on my tokenizer project?", ["5"]],
+    ["What should I do tomorrow?", ["6"]],
   ])("adds exactly the domains the question names: %s", async (question, expected) => {
     baseMocks();
     vi.spyOn(api, "fetchGeneralConversations").mockResolvedValue([]);

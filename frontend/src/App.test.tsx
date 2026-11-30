@@ -210,7 +210,9 @@ describe("Domain navigation and conversations", () => {
     await waitFor(() => {
       expect(screen.queryByRole("heading", { name: "BODY" })).not.toBeInTheDocument();
     });
-    expect(await screen.findByText("BODY")).toBeInTheDocument();
+    // Back on Home focus returns to the BODY node, which also opens its info
+    // panel (another "BODY" text), so look for the node itself.
+    expect(await screen.findByRole("button", { name: /^Open BODY:/ })).toBeInTheDocument();
   });
 
   it("lists an existing conversation and opens it on click", async () => {

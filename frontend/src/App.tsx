@@ -37,8 +37,7 @@ import RecallCentre from "./views/RecallCentre";
 import ResearchCentre from "./views/ResearchCentre";
 import DecisionCentre from "./views/DecisionCentre";
 import CommandPalette, { type PaletteAction } from "./components/CommandPalette";
-import { findHealthTopic } from "./commands/healthTopics";
-import { findCalendarTopic } from "./commands/calendarTopics";
+import { findTopicDomains, joinNames } from "./commands/domainTopics";
 import SystemsMenu, { type SystemsMenuItem } from "./components/SystemsMenu";
 import NotFoundDiagnostic from "./components/diagnostic/NotFoundDiagnostic";
 import ControllerOfflineDiagnostic from "./components/diagnostic/ControllerOfflineDiagnostic";
@@ -616,21 +615,16 @@ function App() {
 
   // An ordinary question asked by voice from Home or a Centre page. The
   // exact same sendTurn mechanism GeneralConversation.tsx uses. No domain is
-  // mixed in, except for this one turn: BODY when Bernardo's own words name
-  // a health topic (commands/healthTopics.ts, D119/D120) and LIFE when they
-  // ask about his calendar (commands/calendarTopics.ts, D121). MIND and
-  // PEOPLE are never added here.
+  // mixed in, except for this one turn: BODY, LIFE, PATH or BUILD when
+  // Bernardo's own words name that topic (commands/domainTopics.ts,
+  // D119-D122). MIND and PEOPLE are never added here.
   const ambientSubmitTurn = useCallback(
     async (transcript: string): Promise<{ ok: boolean; assistantMessage: Message | null }> => {
       try {
         const conversationId = await ensureAmbientConversation();
         const idempotencyKey =
           typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
-        const topics: { slug: "body" | "life"; name: string; phrase: string }[] = [];
-        const healthTopic = findHealthTopic(transcript);
-        if (healthTopic) topics.push({ slug: "body", name: "BODY", phrase: healthTopic });
-        const calendarTopic = findCalendarTopic(transcript);
-        if (calendarTopic) topics.push({ slug: "life", name: "LIFE", phrase: calendarTopic });
+        const topics = findTopicDomains(transcript);
         const domainIds = topics.length > 0 ? await resolveDomainIds() : {};
         const included = topics.filter((topic) => domainIds[topic.slug]);
         const result = await sendTurn(
@@ -642,9 +636,9 @@ function App() {
         if (result.status === "succeeded" && result.assistant_message) {
           const note =
             included.length > 0
-              ? `${included.map((topic) => topic.name).join(" and ")} data included because you mentioned ${included
-                  .map((topic) => `"${topic.phrase}"`)
-                  .join(" and ")}. `
+              ? `${joinNames(included.map((topic) => topic.name))} data included because you mentioned ${joinNames(
+                  included.map((topic) => `"${topic.phrase}"`),
+                )}. `
               : "";
           showCommandFeedback(note + result.assistant_message.content, "ok");
           return { ok: true, assistantMessage: result.assistant_message };

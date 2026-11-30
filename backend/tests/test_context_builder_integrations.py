@@ -364,3 +364,23 @@ def test_calendar_event_times_are_stored_as_utc() -> None:
     })
     assert event.start_datetime == datetime(2026, 7, 1, 18, 0, tzinfo=timezone.utc)
     assert event.end_datetime.utcoffset() == timedelta(0)
+
+
+def test_calendar_context_lists_an_event_in_two_calendars_once(db_session: Session) -> None:
+    """D122: the same holiday in two selected calendars appears once."""
+    _connect(db_session, "google_calendar")
+    a = CalendarCalendar(external_calendar_id="primary", summary="Mine", access_role="owner", is_owned=True, selected=True)
+    b = CalendarCalendar(external_calendar_id="holidays", summary="Holidays", access_role="reader", is_owned=False, selected=True)
+    db_session.add_all([a, b])
+    db_session.flush()
+    day = date.today() + timedelta(days=3)
+    for cal in (a, b):
+        db_session.add(CalendarEventCache(calendar_id=cal.id, external_event_id=f"hol-{cal.external_calendar_id}", title="Bank holiday",
+                                          all_day=True, start_date=day, end_date=day + timedelta(days=1)))
+    db_session.commit()
+    life = db_session.query(Domain).filter_by(slug="life").one()
+    package = context_builder.build_context(
+        db_session, conversation=_conversation(db_session, life), domain=life, additional_domain_ids=[], query_text="q", max_recent_messages=5
+    )
+    assert package.system_prompt.count("Bank holiday") == 1
+    assert len(package.snapshot.calendar_event_ids) == 1

@@ -1721,3 +1721,16 @@ On 2026-11-14 Bernardo ran the remaining manual checks in the installed Jarvis.a
 
 **Not changed**: past events before today are still not given to the model. PATH and BUILD questions from Home still get no domain data, and MIND and PEOPLE are never added.
 
+## D122: PATH and BUILD from Home, day-planning questions, duplicate events, a test fix
+
+**Why**: after D119 to D121, Home voice questions about applications, deadlines or projects still got "switch to PATH" or "switch to BUILD", "What should I do tomorrow?" did not add LIFE, the December holidays were listed twice because they sit in two selected calendars, and one App test failed now and then.
+
+**What changed**:
+- `frontend/src/commands/workTopics.ts` adds fixed PATH phrases (UCL, "my/job/PhD/MSc/... application", "application deadline/status", "applied to/for", deadline, interview, career, "my/a job", "job offer/search/...", jobs, CV, resume, cover letter, internship, fellowship, MSc, "my masters/degree/course/modules/studies/grades/dissertation/thesis", exam, coursework, dissertation, thesis, university) and BUILD phrases (project, codebase, coding, "my code", tokenizer, Alpha, foundation model, model weights, repo, backend, frontend, pull request, commit, bug, deploy, business idea, startup, side project, hackathon), each with the same negation rule as the other lists. "Is the backup job running?" does not match PATH.
+- `calendarTopics.ts` adds day-planning phrases: "what should/shall/can I do today/tomorrow/...", "what's happening today/this/...", "how does my day/week/weekend look", "plan my/the day/week/weekend/...".
+- `domainTopics.ts` runs the four lists in a fixed order (BODY, LIFE, PATH, BUILD) and `App.tsx` adds every matched domain for that one turn. The banner names them all ("PATH, BUILD and LIFE data included because you mentioned ..."). MIND and PEOPLE have no list and can never be added.
+- `_retrieve_calendar_context` lists an event once when the same title and times appear in two selected calendars, and fetches extra rows so removing duplicates never shortens the list.
+- `App.test.tsx`: the "returns home" step looked for the text "BODY", but returning Home moves focus to the BODY node (D116), which opens its info panel with a second "BODY". Depending on timing there were one or two matches. The test now looks for the BODY node by its accessible name; it passed 10 of 10 runs.
+
+**Not changed**: health numbers mentioned in earlier replies still carry into later turns of the same conversation.
+

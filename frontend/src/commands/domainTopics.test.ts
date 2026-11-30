@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findCalendarTopic } from "./calendarTopics";
-import { findTopicDomains, joinNames } from "./domainTopics";
+import { autoTopicDomains, findTopicDomains, joinNames } from "./domainTopics";
 import { findBuildTopic, findPathTopic } from "./workTopics";
 
 const slugs = (text: string) => findTopicDomains(text).map((t) => t.slug);
@@ -67,5 +67,32 @@ describe("findTopicDomains", () => {
     expect(joinNames(["BODY"])).toBe("BODY");
     expect(joinNames(["BODY", "LIFE"])).toBe("BODY and LIFE");
     expect(joinNames(["PATH", "BUILD", "LIFE"])).toBe("PATH, BUILD and LIFE");
+  });
+});
+
+describe("autoTopicDomains (D123)", () => {
+  const domains = [
+    { id: "b", slug: "body" },
+    { id: "m", slug: "mind" },
+    { id: "p", slug: "people" },
+    { id: "pa", slug: "path" },
+    { id: "bu", slug: "build" },
+    { id: "l", slug: "life" },
+  ];
+
+  it("adds the named domains with a note", () => {
+    expect(autoTopicDomains("How did I sleep before my interview?", domains)).toEqual({
+      ids: ["b", "pa"],
+      note: 'BODY and PATH also included for this turn because you mentioned "sleep" and "interview".',
+    });
+  });
+
+  it("skips the conversation's own domain and ones already chosen by hand", () => {
+    expect(autoTopicDomains("How did I sleep?", domains, { excludeSlug: "body" })).toEqual({ ids: [], note: null });
+    expect(autoTopicDomains("How did I sleep?", domains, { alreadyIncludedIds: ["b"] })).toEqual({ ids: [], note: null });
+  });
+
+  it("never adds MIND or PEOPLE", () => {
+    expect(autoTopicDomains("How are my mood and my relationship?", domains).ids).toEqual([]);
   });
 });

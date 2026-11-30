@@ -1734,3 +1734,13 @@ On 2026-11-14 Bernardo ran the remaining manual checks in the installed Jarvis.a
 
 **Not changed**: health numbers mentioned in earlier replies still carry into later turns of the same conversation.
 
+## D123: Typed questions add domains the same way spoken ones do
+
+**Why**: Bernardo pointed out that voice is only a way of entering text, so the topic matching from D119 to D122 should apply however a question is asked. Until now it ran only for Home and Centre voice questions; typed and spoken questions in General Conversation and in domain conversations used only the domains chosen by hand. Checking the D122 build with real questions also showed that when PATH was added but holds nothing yet, the model replied "if you include PATH I can check it", because the added section gave no data and no sign that it was empty.
+
+**What changed**:
+- `autoTopicDomains()` in `frontend/src/commands/domainTopics.ts` returns the BODY, LIFE, PATH or BUILD domains a question names, skipping the conversation's own domain and any already chosen by hand, plus a note. `GeneralConversation` and `DomainView` add those ids to the turn alongside the hand-picked ones, for typed and spoken input alike, and show "BODY also included for this turn because you mentioned "sleep"." under the reply. MIND and PEOPLE are never added automatically, as before.
+- `context_builder` adds "No PATH memories or records are stored yet." (or the matching domain name) to an included domain's section when it has neither, so the model reports that plainly.
+
+**Found while checking**: both Google integrations had stopped syncing on 21 November with `invalid_grant` ("Token has been expired or revoked"), seven days after they were connected on 14 November. That is Google's limit for an OAuth app still in Testing mode. Jarvis correctly kept their data out of turns while the connections were in error. Reconnecting in the Integrations Centre restores them for another seven days; publishing the Google Cloud OAuth app to production removes the weekly expiry.
+

@@ -84,6 +84,31 @@ describe("GeneralConversation", () => {
     expect(sendTurnSpy).toHaveBeenCalledWith("gen-1", "hi", expect.any(String), []);
   });
 
+  it("adds BODY to a typed question that names a health topic, and says so (D123)", async () => {
+    baseMocks();
+    const user = userEvent.setup();
+    const question = "How did I sleep last night?";
+    const sendTurnSpy = vi.spyOn(api, "sendTurn").mockResolvedValue({
+      run_id: "r2",
+      status: "succeeded",
+      user_message: { id: "m1", conversation_id: "gen-1", role: "user", content: question, created_at: "", model_used: null },
+      assistant_message: { id: "m2", conversation_id: "gen-1", role: "assistant", content: "7 hours.", created_at: "", model_used: "m" },
+      provider: "hermes",
+      model: "m",
+      latency_ms: 1,
+      usage: null,
+      context_snapshot_id: null,
+      error: null,
+    } satisfies TurnResult);
+
+    const textarea = await openConversation(user);
+    await user.type(textarea, question);
+    await user.click(screen.getByRole("button", { name: /send to jarvis/i }));
+
+    expect(sendTurnSpy).toHaveBeenCalledWith("gen-1", question, expect.any(String), ["1"]);
+    expect(await screen.findByText('BODY also included for this turn because you mentioned "sleep".')).toBeInTheDocument();
+  });
+
   it("requires acknowledging the sensitive-domain warning before including MIND for a turn", async () => {
     baseMocks();
     const user = userEvent.setup();

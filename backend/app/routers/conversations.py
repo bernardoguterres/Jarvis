@@ -1,13 +1,26 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.backup_service import BackupError, create_backup
+from app.config import Settings, get_settings
 from app.deps import get_db
-from app.models import VALID_ROLES, Conversation, Message
-from app.recall_index_service import sync_recall
-from app.schemas import MessageCreate, MessageRead
+from app.models import VALID_ROLES, AgentRun, Conversation, Message
+from app.recall_index_service import remove_recall, sync_recall
+from app.schemas import (
+    ConversationPermanentDelete,
+    ConversationRead,
+    ConversationRename,
+    MessageCreate,
+    MessageRead,
+)
+
+# Typed to confirm a permanent delete, as for structured records.
+PERMANENT_DELETE_CONFIRMATION = "delete"
 
 router = APIRouter(tags=["conversations"])
 
@@ -56,3 +69,93 @@ def create_message(
     db.commit()
     db.refresh(message)
     return message
+
+
+def _message_ids(db: Session, conversation_id: str) -> list[str]:
+    return list(db.execute(select(Message.id).where(Message.conversation_id == conversation_id)).scalars().all())
+
+
+def _resync_recall(db: Session, conversation: Conversation) -> None:
+    """Archiving hides a conversation and its messages from Recall;
+    restoring brings them back. sync_recall re-derives each row from the
+    real source, so the same call covers both directions."""
+    sync_recall(db, "conversation", conversation.id)
+    for message_id in _message_ids(db, conversation.id):
+        sync_recall(db, "message", message_id)
+
+
+@router.post("/api/conversations/{conversation_id}/rename", response_model=ConversationRead)
+def rename_conversation(
+    conversation_id: str, payload: ConversationRename, db: Session = Depends(get_db)
+) -> Conversation:
+    conversation = _get_conversation_or_404(db, conversation_id)
+    title = payload.title.strip()
+    if not title:
+        raise HTTPException(status_code=422, detail="title must not be empty")
+    conversation.title = title
+    db.flush()
+    _resync_recall(db, conversation)
+    db.commit()
+    db.refresh(conversation)
+    return conversation
+
+
+@router.post("/api/conversations/{conversation_id}/archive", response_model=ConversationRead)
+def archive_conversation(conversation_id: str, db: Session = Depends(get_db)) -> Conversation:
+    conversation = _get_conversation_or_404(db, conversation_id)
+    if conversation.archived_at is None:
+        conversation.archived_at = datetime.now(timezone.utc)
+        db.flush()
+        _resync_recall(db, conversation)
+        db.commit()
+        db.refresh(conversation)
+    return conversation
+
+
+@router.post("/api/conversations/{conversation_id}/unarchive", response_model=ConversationRead)
+def unarchive_conversation(conversation_id: str, db: Session = Depends(get_db)) -> Conversation:
+    conversation = _get_conversation_or_404(db, conversation_id)
+    if conversation.archived_at is not None:
+        conversation.archived_at = None
+        db.flush()
+        _resync_recall(db, conversation)
+        db.commit()
+        db.refresh(conversation)
+    return conversation
+
+
+@router.post("/api/conversations/{conversation_id}/delete", status_code=204, response_model=None)
+def permanently_delete_conversation(
+    conversation_id: str,
+    payload: ConversationPermanentDelete,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    """Irreversibly removes an archived conversation with its messages,
+    agent runs and their context snapshots. Memories and records that
+    were created from one of its messages are kept; their link back to
+    the message is cleared. A verified rollback backup is taken first."""
+    conversation = _get_conversation_or_404(db, conversation_id)
+    if conversation.archived_at is None:
+        raise HTTPException(status_code=422, detail="Archive this conversation before deleting it permanently.")
+    if payload.confirm.strip().lower() != PERMANENT_DELETE_CONFIRMATION:
+        raise HTTPException(
+            status_code=422, detail=f'Type "{PERMANENT_DELETE_CONFIRMATION}" to confirm permanent deletion.'
+        )
+    in_flight = db.execute(
+        select(AgentRun.id)
+        .where(AgentRun.conversation_id == conversation.id, AgentRun.status.in_(("pending", "running")))
+        .limit(1)
+    ).scalar_one_or_none()
+    if in_flight is not None:
+        raise HTTPException(status_code=409, detail="A reply is still being generated in this conversation.")
+    try:
+        create_backup(settings, category="pre_delete")
+    except BackupError as exc:
+        raise HTTPException(status_code=422, detail=f"Refusing to delete: rollback backup failed: {exc}") from exc
+
+    for message_id in _message_ids(db, conversation.id):
+        remove_recall(db, "message", message_id)
+    remove_recall(db, "conversation", conversation.id)
+    db.delete(conversation)
+    db.commit()

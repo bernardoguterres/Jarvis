@@ -168,6 +168,48 @@ export async function createGeneralConversation(title?: string): Promise<Convers
   });
 }
 
+export async function renameConversation(conversationId: string, title: string): Promise<Conversation> {
+  return request(`/api/conversations/${conversationId}/rename`, {
+    method: "POST",
+    body: JSON.stringify({ title }),
+  });
+}
+
+export async function archiveConversation(conversationId: string): Promise<Conversation> {
+  return request(`/api/conversations/${conversationId}/archive`, { method: "POST" });
+}
+
+export async function unarchiveConversation(conversationId: string): Promise<Conversation> {
+  return request(`/api/conversations/${conversationId}/unarchive`, { method: "POST" });
+}
+
+/** The word typed to confirm deleting a conversation or record for good. */
+export const PERMANENT_DELETE_WORD = "delete";
+
+/** POST that answers 204 with no body; throws ApiError with the server's
+ * reason otherwise. */
+async function postExpectingNoContent(path: string, body: unknown): Promise<void> {
+  const response = await apiFetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    let detail = response.statusText;
+    try {
+      const parsed = await response.json();
+      detail = parsed.detail ?? detail;
+    } catch {
+      // ignore
+    }
+    throw new ApiError(response.status, detail);
+  }
+}
+
+export async function permanentlyDeleteConversation(conversationId: string, confirm: string): Promise<void> {
+  return postExpectingNoContent(`/api/conversations/${conversationId}/delete`, { confirm });
+}
+
 export async function fetchMessages(conversationId: string): Promise<Message[]> {
   return request(`/api/conversations/${conversationId}/messages`);
 }
@@ -571,6 +613,37 @@ export async function listStructuredRecords(
 
 export async function archiveStructuredRecord(recordId: string): Promise<StructuredRecord> {
   return request(`/api/records/${recordId}/archive`, { method: "POST" });
+}
+
+export async function unarchiveStructuredRecord(recordId: string): Promise<StructuredRecord> {
+  return request(`/api/records/${recordId}/unarchive`, { method: "POST" });
+}
+
+export async function editStructuredRecord(
+  recordId: string,
+  input: { occurred_at?: string; payload?: Record<string, unknown>; change_reason?: string },
+): Promise<StructuredRecord> {
+  return request(`/api/records/${recordId}/edit`, {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export interface StructuredRecordVersion {
+  version_number: number;
+  occurred_at: string;
+  payload: Record<string, unknown>;
+  sensitivity: Sensitivity;
+  change_reason: string | null;
+  replaced_at: string;
+}
+
+export async function getStructuredRecordHistory(recordId: string): Promise<StructuredRecordVersion[]> {
+  return request(`/api/records/${recordId}/history`);
+}
+
+export async function permanentlyDeleteStructuredRecord(recordId: string, confirm: string): Promise<void> {
+  return postExpectingNoContent(`/api/records/${recordId}/delete`, { confirm });
 }
 
 export interface ContextSnapshot {

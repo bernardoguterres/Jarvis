@@ -1715,6 +1715,98 @@ section[aria-label].panel {
   box-shadow: var(--glow-violet-sm);
 }
 
+/* D126: rename/archive under the open conversation, restore/delete in the
+   archived list. Compact secondary controls, never the full-width row
+   style the list's own open buttons use. */
+.conversation-list .conversation-item-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.35rem;
+}
+
+.conversation-list .conversation-item-actions button,
+.conversation-list .conversation-rename-form button,
+.conversation-list .memory-delete-confirm button {
+  width: auto;
+  padding: 0.3rem 0.6rem;
+  font-size: 0.8rem;
+  background: transparent;
+  color: var(--text-secondary);
+}
+
+.conversation-list .conversation-item-actions button.danger,
+.conversation-list .memory-delete-confirm button.danger {
+  color: var(--status-error);
+  border-color: rgba(255, 107, 122, 0.45);
+}
+
+.conversation-list .conversation-item-actions button:disabled,
+.conversation-list .memory-delete-confirm button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.conversation-rename-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.conversation-rename-form input {
+  flex: 1;
+  min-width: 140px;
+}
+
+.archived-conversations,
+.archived-records {
+  margin-top: var(--space-3);
+}
+
+.archived-conversations summary,
+.archived-records summary {
+  cursor: pointer;
+  color: var(--text-tertiary);
+  font-size: 0.85rem;
+}
+
+.archived-conversations summary:focus-visible,
+.archived-records summary:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+.archived-conversation-title {
+  display: block;
+  color: var(--text-tertiary);
+  overflow-wrap: anywhere;
+}
+
+.archived-conversations .memory-delete-confirm p {
+  font-size: 0.85rem;
+}
+
+.record-item {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.record-item--archived .record-item-summary {
+  color: var(--text-tertiary);
+}
+
+.record-item .memory-actions {
+  margin-top: 0.3rem;
+}
+
+.record-item .memory-edit-form label {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
 .new-conversation-form {
   display: flex;
   flex-wrap: wrap;

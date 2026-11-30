@@ -305,6 +305,37 @@ def test_body_context_covers_a_week_and_extra_metrics(db_session: Session) -> No
     assert f"vo2_max=52.4 (recorded {(today - timedelta(days=20)).isoformat()})" in prompt
 
 
+def test_body_context_merges_the_same_workout_recorded_twice(db_session: Session) -> None:
+    """D126: a watch and a phone sending the same run is shown as one run,
+    using the more complete recording, with the other noted. A separate
+    run later the same day, and sleep sessions, are not merged."""
+    _connect(db_session, "google_health")
+    db_session.add(GoogleHealthDailySummary(date=date.today(), steps=20000))
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    start = now - timedelta(hours=5)
+    db_session.add_all([
+        GoogleHealthSession(session_type="exercise", external_id="fit-run", activity_type="Run", source_platform="Fitbit",
+                            start_time=start, end_time=start + timedelta(minutes=85), distance_km=15.15, average_heart_rate_bpm=160),
+        GoogleHealthSession(session_type="exercise", external_id="hk-run", activity_type="Run", source_platform="HealthKit",
+                            start_time=start + timedelta(seconds=24), end_time=start + timedelta(minutes=75), distance_km=14.53),
+        GoogleHealthSession(session_type="exercise", external_id="late-run", activity_type="Run", source_platform="Fitbit",
+                            start_time=now - timedelta(minutes=40), end_time=now - timedelta(minutes=10), distance_km=5.0),
+        GoogleHealthSession(session_type="sleep", external_id="s1", activity_type="STAGES",
+                            start_time=now - timedelta(hours=20), end_time=now - timedelta(hours=11), minutes_asleep=500),
+        GoogleHealthSession(session_type="sleep", external_id="s2", activity_type="STAGES",
+                            start_time=now - timedelta(hours=19), end_time=now - timedelta(hours=12), minutes_asleep=400),
+    ])
+    db_session.commit()
+    body = db_session.query(Domain).filter_by(slug="body").one()
+    prompt = context_builder.build_context(
+        db_session, conversation=_conversation(db_session, body), domain=body, additional_domain_ids=[], query_text="my runs", max_recent_messages=5
+    ).system_prompt
+    assert "(Run, 85m, 15.15 km, avg hr 160) via Fitbit (same workout also recorded via HealthKit as 14.53 km in 74m)" in prompt
+    assert prompt.count("14.53 km") == 1
+    assert "(Run, 30m, 5.00 km) via Fitbit" in prompt
+    assert "500m asleep" in prompt and "400m asleep" in prompt
+
+
 def test_body_context_omits_older_values_already_shown(db_session: Session) -> None:
     _connect(db_session, "google_health")
     db_session.add(GoogleHealthDailySummary(date=date.today(), steps=5000, weight_kg=71.2))

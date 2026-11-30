@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   createGeneralConversation,
@@ -15,6 +16,7 @@ import {
   type Message,
 } from "../api";
 import { MiniCoreIndicator, ConsoleModule, ConsoleSectionLabel } from "../components/console/Console";
+import ConversationList from "../components/ConversationList";
 import VoiceStateIndicator from "../components/VoiceStateIndicator";
 import VoiceCaptureOverlay from "../components/voice/VoiceCaptureOverlay";
 import { useVoiceCapture } from "../hooks/useVoiceCapture";
@@ -348,20 +350,14 @@ function GeneralConversation({ onBack, onSystemCommand }: GeneralConversationPro
         <section className="cockpit-main conversation-panel" aria-label="General conversation">
           <section className="conversation-list" aria-label="Conversations">
             <h2>Conversations</h2>
-            <ul>
-              {conversations.map((conversation) => (
-                <li key={conversation.id}>
-                  <button
-                    type="button"
-                    aria-current={selectedConversationId === conversation.id}
-                    onClick={() => setSelectedConversationId(conversation.id)}
-                  >
-                    {conversation.title || "Untitled conversation"}
-                  </button>
-                </li>
-              ))}
-              {conversations.length === 0 && <li className="empty-hint">No general conversations yet.</li>}
-            </ul>
+            <ConversationList
+              conversations={conversations}
+              selectedId={selectedConversationId}
+              onSelect={setSelectedConversationId}
+              onUpdated={(updated) => setConversations((prev) => prev.map((c) => (c.id === updated.id ? updated : c)))}
+              onRemoved={(id) => setConversations((prev) => prev.filter((c) => c.id !== id))}
+              emptyText="No general conversations yet."
+            />
 
             <form className="new-conversation-form" onSubmit={handleCreateConversation}>
               <label htmlFor="new-general-title" className="sr-only">

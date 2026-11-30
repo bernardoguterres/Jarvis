@@ -27,9 +27,17 @@ from app.schemas_memory import (
     MemorySupersede,
     MemoryVersionRead,
     StructuredRecordCreate,
+    StructuredRecordEdit,
+    StructuredRecordPermanentDelete,
     StructuredRecordRead,
+    StructuredRecordVersionRead,
 )
-from app.structured_record_service import StructuredRecordError, payload_dict
+from app.structured_record_service import (
+    StructuredRecordDeletionError,
+    StructuredRecordError,
+    StructuredRecordNotFoundError,
+    payload_dict,
+)
 
 router = APIRouter(tags=["memory"])
 
@@ -313,14 +321,7 @@ def list_structured_records(
     ]
 
 
-@router.post("/api/records/{record_id}/archive", response_model=StructuredRecordRead)
-def archive_structured_record(record_id: str, db: Session = Depends(get_db)) -> StructuredRecordRead:
-    try:
-        record = structured_record_service.archive_structured_record(db, record_id)
-    except StructuredRecordError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
-    sync_recall(db, "structured_record", record.id)
-    db.commit()
+def _record_read(record) -> StructuredRecordRead:
     return StructuredRecordRead(
         id=record.id,
         domain_id=record.domain_id,
@@ -331,6 +332,86 @@ def archive_structured_record(record_id: str, db: Session = Depends(get_db)) -> 
         created_at=record.created_at,
         archived_at=record.archived_at,
     )
+
+
+@router.post("/api/records/{record_id}/archive", response_model=StructuredRecordRead)
+def archive_structured_record(record_id: str, db: Session = Depends(get_db)) -> StructuredRecordRead:
+    try:
+        record = structured_record_service.archive_structured_record(db, record_id)
+    except StructuredRecordError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    sync_recall(db, "structured_record", record.id)
+    db.commit()
+    return _record_read(record)
+
+
+@router.post("/api/records/{record_id}/unarchive", response_model=StructuredRecordRead)
+def unarchive_structured_record(record_id: str, db: Session = Depends(get_db)) -> StructuredRecordRead:
+    try:
+        record = structured_record_service.unarchive_structured_record(db, record_id)
+    except StructuredRecordNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    sync_recall(db, "structured_record", record.id)
+    db.commit()
+    return _record_read(record)
+
+
+@router.post("/api/records/{record_id}/edit", response_model=StructuredRecordRead)
+def edit_structured_record(
+    record_id: str, payload: StructuredRecordEdit, db: Session = Depends(get_db)
+) -> StructuredRecordRead:
+    try:
+        record = structured_record_service.edit_structured_record(
+            db,
+            record_id,
+            occurred_at=payload.occurred_at,
+            payload=payload.payload,
+            sensitivity=payload.sensitivity,
+            change_reason=payload.change_reason,
+        )
+    except StructuredRecordNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except StructuredRecordError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    sync_recall(db, "structured_record", record.id)
+    db.commit()
+    return _record_read(record)
+
+
+@router.get("/api/records/{record_id}/history", response_model=list[StructuredRecordVersionRead])
+def get_structured_record_history(record_id: str, db: Session = Depends(get_db)) -> list[StructuredRecordVersionRead]:
+    try:
+        versions = structured_record_service.list_structured_record_versions(db, record_id)
+    except StructuredRecordNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    return [
+        StructuredRecordVersionRead(
+            version_number=v.version_number,
+            occurred_at=v.occurred_at,
+            payload=json.loads(v.payload_json),
+            sensitivity=v.sensitivity,
+            change_reason=v.change_reason,
+            replaced_at=v.replaced_at,
+        )
+        for v in versions
+    ]
+
+
+@router.post("/api/records/{record_id}/delete", status_code=204, response_model=None)
+def permanently_delete_structured_record(
+    record_id: str,
+    payload: StructuredRecordPermanentDelete,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> None:
+    try:
+        structured_record_service.permanently_delete_structured_record(
+            db, settings, record_id, typed_confirmation=payload.confirm
+        )
+    except StructuredRecordNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except StructuredRecordDeletionError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
 
 
 # --- Context snapshots ---------------------------------------------------------

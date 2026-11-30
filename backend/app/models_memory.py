@@ -216,6 +216,28 @@ class StructuredRecord(Base):
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
+class StructuredRecordVersion(Base):
+    """The state a structured record had before one edit. Written once,
+    never updated. version_number counts up from 1 per record; the
+    record's current state is always the row in structured_records."""
+
+    __tablename__ = "structured_record_versions"
+    __table_args__ = (
+        UniqueConstraint("record_id", "version_number", name="uq_structured_record_versions_record_number"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_new_uuid)
+    record_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("structured_records.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    payload_json: Mapped[str] = mapped_column(Text, nullable=False)
+    sensitivity: Mapped[str] = mapped_column(String(16), nullable=False)
+    change_reason: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    replaced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
 class ContextSnapshot(Base):
     """Auditable record of exactly what local data was assembled into a
     turn's context. Not model reasoning, just a source audit."""

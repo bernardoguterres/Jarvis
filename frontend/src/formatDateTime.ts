@@ -7,7 +7,7 @@
  * as already-local, displaying a time that's off by exactly the viewer's
  * UTC offset. Every caller must go through this function rather than
  * constructing `new Date(iso)` directly from a raw API timestamp. */
-function asUtcDate(iso: string): Date {
+export function asUtcDate(iso: string): Date {
   const hasTimezone = /Z$|[+-]\d{2}:?\d{2}$/.test(iso);
   return new Date(hasTimezone ? iso : `${iso}Z`);
 }

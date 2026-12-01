@@ -1800,3 +1800,17 @@ What the update involved:
 - The update enabled the `qqbot` and `weixin` messaging plugins by default. Both were disabled on the `jarvis` profile, which uses no messaging platforms.
 
 Checked afterwards, through the installed app's own autostart: the gateway reports version 0.23.5, the model is still `gpt-6.1-terra`, every Hermes toolset is still disabled for the API server (0 of 26), the log has no errors, and a real Jarvis turn succeeded.
+
+## D129: Delete one message, export downloads in the dev workflow, Hermes upkeep
+
+Bernardo asked for the remaining small items to be done.
+
+**Deleting one message.** `POST /api/conversations/{id}/messages/{message_id}/delete` removes a single message. Deleting one of Bernardo's messages also removes Jarvis's replies to it, with their agent runs and context snapshots, so a conversation never shows an answer whose question is gone. Deleting only a reply keeps the question and the run's audit row, with the run's link to the reply cleared by the existing `SET NULL` key. Memories and records saved from a deleted message are kept. It is refused with 409 while a reply is still being generated, takes a `pre_delete` backup first, removes the messages from Recall, and returns the ids it removed. In the app, each message has a Delete button that asks "Delete this message and Jarvis's reply for good?" (or "Delete this reply for good?") before anything happens.
+
+**Export downloads with the Vite dev server.** The backend accepts a plain export link only from its own origin (D113), so the Download link failed when the page came from the Vite dev server. The guard was left as it is. Instead, `ExportDownloadLink` stays a plain link when the API shares the page's origin (the installed app and `jarvisctl.sh`), and when it does not, the click fetches the file with the per-launch token and saves it through a temporary object URL. Checked in a browser against a throwaway backend on separate ports: the full export downloaded, while a plain cross-site request to the same URL still got 401.
+
+**Hermes and Python upkeep.**
+- `hermes pm install` installed the optional runtimes Hermes reported as out of sync (ffmpeg, node and npm, ripgrep, and with them chromium and the computer-use driver). They are only used by Hermes toolsets, and every toolset stays disabled for the `jarvis` profile's API server (0 of 26 after the install), so Jarvis's no-tools rule is unchanged.
+- The python.org Python 3.11 had no certificate bundle, which is what broke the first `hermes update` attempt (D128). It now has one, set up the way python.org's own "Install Certificates" script does it (the `certifi` package, linked as `etc/openssl/cert.pem`). Hermes itself no longer uses that Python; its own Python 3.14 already uses macOS's certificates.
+
+**Not done**: moving the Google Cloud OAuth app from Testing to Production. Bernardo has decided against it, so the Google connections still need reconnecting about every seven days in the Integrations Centre.

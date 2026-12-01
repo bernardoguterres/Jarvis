@@ -17,6 +17,7 @@ import {
 } from "../api";
 import { MiniCoreIndicator, ConsoleModule, ConsoleSectionLabel } from "../components/console/Console";
 import ConversationList from "../components/ConversationList";
+import DeleteMessageButton from "../components/DeleteMessageButton";
 import VoiceStateIndicator from "../components/VoiceStateIndicator";
 import VoiceCaptureOverlay from "../components/voice/VoiceCaptureOverlay";
 import { useVoiceCapture } from "../hooks/useVoiceCapture";
@@ -396,6 +397,13 @@ function GeneralConversation({ onBack, onSystemCommand }: GeneralConversationPro
                         <button type="button" onClick={() => handleShowContext(message.id)}>
                           {openContextFor === message.id ? "Hide context used" : "Context used"}
                         </button>
+                      )}
+                                          {selectedConversationId && (
+                        <DeleteMessageButton
+                          conversationId={selectedConversationId}
+                          message={message}
+                          onDeleted={(ids) => setMessages((prev) => prev.filter((m) => !ids.includes(m.id)))}
+                        />
                       )}
                     </div>
                     {openContextFor === message.id &&

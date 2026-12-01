@@ -29,6 +29,7 @@ import FocusOnThisButton from "../components/FocusOnThisButton";
 import DomainEmblem from "../components/DomainEmblem";
 import MemoryItemCard from "../components/MemoryItemCard";
 import ConversationList from "../components/ConversationList";
+import DeleteMessageButton from "../components/DeleteMessageButton";
 import StructuredRecordItem from "../components/StructuredRecordItem";
 import VoiceStateIndicator from "../components/VoiceStateIndicator";
 import VoiceCaptureOverlay from "../components/voice/VoiceCaptureOverlay";
@@ -557,6 +558,13 @@ function DomainView({ slug, onBack, onSystemCommand, onSearchThisDomain }: Domai
                       <button type="button" onClick={() => handleShowContext(message.id)}>
                         {openContextFor === message.id ? "Hide context used" : "Context used"}
                       </button>
+                    )}
+                    {selectedConversationId && (
+                      <DeleteMessageButton
+                        conversationId={selectedConversationId}
+                        message={message}
+                        onDeleted={(ids) => setMessages((prev) => prev.filter((m) => !ids.includes(m.id)))}
+                      />
                     )}
                   </div>
                   {openContextFor === message.id &&

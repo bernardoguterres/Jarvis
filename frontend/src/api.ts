@@ -206,6 +206,12 @@ async function postExpectingNoContent(path: string, body: unknown): Promise<void
   }
 }
 
+/** Deletes one message for good; deleting a question also deletes Jarvis's
+ * reply to it. Returns the ids of every message removed (D129). */
+export async function deleteMessage(conversationId: string, messageId: string): Promise<string[]> {
+  return request(`/api/conversations/${conversationId}/messages/${messageId}/delete`, { method: "POST" });
+}
+
 export async function permanentlyDeleteConversation(conversationId: string, confirm: string): Promise<void> {
   return postExpectingNoContent(`/api/conversations/${conversationId}/delete`, { confirm });
 }
@@ -272,6 +278,35 @@ export async function listExports(): Promise<ExportListItem[]> {
 
 export function exportDownloadUrl(filename: string): string {
   return `${API_BASE_URL}/api/exports/${encodeURIComponent(filename)}/download`;
+}
+
+/** True when the API is served from a different origin than the page, as
+ * with the Vite dev server. The backend only accepts a plain export link
+ * from its own origin, so the download then goes through `saveExport`. */
+export function apiIsCrossOrigin(pageOrigin: string = window.location.origin): boolean {
+  try {
+    return new URL(API_BASE_URL, pageOrigin).origin !== pageOrigin;
+  } catch {
+    return false;
+  }
+}
+
+/** Fetches an export with the per-launch token and saves it through a
+ * temporary object URL. Used only when the API is cross-origin (D129). */
+export async function saveExport(filename: string): Promise<void> {
+  const response = await apiFetch(`/api/exports/${encodeURIComponent(filename)}/download`);
+  if (!response.ok) throw new ApiError(response.status, response.statusText || "Download failed");
+  const url = URL.createObjectURL(await response.blob());
+  try {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+  }
 }
 
 export async function createBackup(category: BackupCategory = "daily"): Promise<BackupInfo> {

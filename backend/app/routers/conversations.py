@@ -159,3 +159,61 @@ def permanently_delete_conversation(
     remove_recall(db, "conversation", conversation.id)
     db.delete(conversation)
     db.commit()
+
+
+@router.post(
+    "/api/conversations/{conversation_id}/messages/{message_id}/delete",
+    response_model=list[str],
+)
+def delete_message(
+    conversation_id: str,
+    message_id: str,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> list[str]:
+    """Permanently removes one message (D129). Deleting one of Bernardo's
+    messages also removes Jarvis's replies to it, so the conversation never
+    shows an answer without its question; their agent runs and context
+    snapshots go with them. Deleting a reply on its own keeps the run's
+    audit row, with its link to the reply cleared. Memories and records
+    saved from a deleted message are kept. Refused while a reply to the
+    message is still being generated. A rollback backup is taken first.
+    Returns the ids of every message removed."""
+    _get_conversation_or_404(db, conversation_id)
+    message = db.get(Message, message_id)
+    if message is None or message.conversation_id != conversation_id:
+        raise HTTPException(status_code=404, detail="Message not found")
+
+    runs = list(db.execute(select(AgentRun).where(AgentRun.user_message_id == message.id)).scalars().all())
+    if any(run.status in ("pending", "running") for run in runs):
+        raise HTTPException(status_code=409, detail="A reply to this message is still being generated.")
+    in_flight_reply = db.execute(
+        select(AgentRun.id)
+        .where(AgentRun.assistant_message_id == message.id, AgentRun.status.in_(("pending", "running")))
+        .limit(1)
+    ).scalar_one_or_none()
+    if in_flight_reply is not None:
+        raise HTTPException(status_code=409, detail="This reply is still being generated.")
+
+    try:
+        create_backup(settings, category="pre_delete")
+    except BackupError as exc:
+        raise HTTPException(status_code=422, detail=f"Refusing to delete: rollback backup failed: {exc}") from exc
+
+    to_delete = [message]
+    for run in runs:
+        if run.assistant_message_id:
+            reply = db.get(Message, run.assistant_message_id)
+            if reply is not None and reply.conversation_id == conversation_id:
+                to_delete.append(reply)
+    removed: list[str] = []
+    for item in to_delete:
+        remove_recall(db, "message", item.id)
+        removed.append(item.id)
+        db.delete(item)
+    db.flush()
+    conversation = db.get(Conversation, conversation_id)
+    if conversation is not None:
+        sync_recall(db, "conversation", conversation.id)
+    db.commit()
+    return removed

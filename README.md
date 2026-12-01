@@ -420,8 +420,8 @@ this README on purpose; see `docs/ARCHITECTURE.md` §§7-8, §14, and §24
   few fixed sizes, blocked on manual acceptance, not any known code issue.
 * Structured records can be edited (the previous state is kept as
   history), archived, restored and permanently deleted; conversations can
-  be renamed, archived, restored and permanently deleted (D126). A single
-  message cannot be deleted on its own.
+  be renamed, archived, restored and permanently deleted (D126), and a
+  single message can be deleted (D129).
 
 ## Explicitly out of scope
 

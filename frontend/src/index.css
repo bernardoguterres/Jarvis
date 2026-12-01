@@ -2197,6 +2197,26 @@ section[aria-label].panel {
   flex-wrap: wrap;
 }
 
+/* D129: one message's delete confirmation, inline with its actions. */
+.message-delete-confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.message-delete-confirm button.danger {
+  color: var(--status-error);
+  border-color: rgba(255, 107, 122, 0.45);
+}
+
+.error-inline {
+  color: var(--status-error);
+  font-size: 0.85rem;
+}
+
 /* =========================================================================
    Command palette.
    ========================================================================= */

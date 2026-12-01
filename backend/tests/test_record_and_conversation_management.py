@@ -143,3 +143,45 @@ def test_permanent_delete_conversation(client: TestClient) -> None:
     assert _recall_titles(client, "walrus") == []
     kept = client.get("/api/domains/life/records").json()
     assert any(r["id"] == record["id"] for r in kept)
+
+
+def test_delete_single_message(client: TestClient) -> None:
+    """D129: deleting a message removes only that message; others stay."""
+    conv_id = _general_conversation_with_message(client, "Mixed", "keep this note")
+    second = client.post(f"/api/conversations/{conv_id}/messages", json={"role": "user", "content": "remove this otter note"}).json()
+    resp = client.post(f"/api/conversations/{conv_id}/messages/{second['id']}/delete")
+    assert resp.status_code == 200 and resp.json() == [second["id"]]
+    remaining = [m["content"] for m in client.get(f"/api/conversations/{conv_id}/messages").json()]
+    assert remaining == ["keep this note"]
+    assert _recall_titles(client, "otter") == []
+    assert client.post(f"/api/conversations/{conv_id}/messages/{second['id']}/delete").status_code == 404
+    other = client.post("/api/general/conversations", json={"title": "Other"}).json()
+    first_id = client.get(f"/api/conversations/{conv_id}/messages").json()[0]["id"]
+    assert client.post(f"/api/conversations/{other['id']}/messages/{first_id}/delete").status_code == 404
+
+
+def test_deleting_a_question_also_deletes_its_reply(client: TestClient) -> None:
+    conv = client.post("/api/general/conversations", json={"title": "Turn"}).json()
+    turn = client.post(
+        f"/api/conversations/{conv['id']}/turns",
+        json={"content": "how is the weather", "idempotency_key": "k-1", "additional_domain_ids": []},
+    )
+    assert turn.status_code in (200, 201), turn.text
+    messages = client.get(f"/api/conversations/{conv['id']}/messages").json()
+    assert [m["role"] for m in messages] == ["user", "assistant"]
+    user_id, reply_id = messages[0]["id"], messages[1]["id"]
+    resp = client.post(f"/api/conversations/{conv['id']}/messages/{user_id}/delete")
+    assert resp.status_code == 200 and set(resp.json()) == {user_id, reply_id}
+    assert client.get(f"/api/conversations/{conv['id']}/messages").json() == []
+
+
+def test_deleting_only_a_reply_keeps_the_question(client: TestClient) -> None:
+    conv = client.post("/api/general/conversations", json={"title": "Turn 2"}).json()
+    client.post(
+        f"/api/conversations/{conv['id']}/turns",
+        json={"content": "tell me something", "idempotency_key": "k-2", "additional_domain_ids": []},
+    )
+    messages = client.get(f"/api/conversations/{conv['id']}/messages").json()
+    resp = client.post(f"/api/conversations/{conv['id']}/messages/{messages[1]['id']}/delete")
+    assert resp.status_code == 200 and resp.json() == [messages[1]["id"]]
+    assert [m["role"] for m in client.get(f"/api/conversations/{conv['id']}/messages").json()] == ["user"]

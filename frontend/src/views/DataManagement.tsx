@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, type ChangeEvent } from "react";
 import {
   createBackup,
   createExport,
-  exportDownloadUrl,
   fetchDataDir,
   fetchLatestBackup,
   listExports,
@@ -15,6 +14,7 @@ import {
   type RestoreResult,
 } from "../api";
 import { ConsoleHeader, ConsoleModule, MiniCoreIndicator } from "../components/console/Console";
+import ExportDownloadLink from "../components/ExportDownloadLink";
 
 interface DataManagementProps {
   onBack: () => void;
@@ -216,7 +216,7 @@ function DataManagement({ onBack }: DataManagementProps) {
           <p role="status">
             Created <strong>{lastExport.filename}</strong> at {lastExport.created_at_utc} (
             {lastExport.size_bytes} bytes).{" "}
-            <a href={exportDownloadUrl(lastExport.filename)}>Download</a>
+            <ExportDownloadLink filename={lastExport.filename} />
           </p>
         )}
         {exportState === "error" && (
@@ -232,7 +232,7 @@ function DataManagement({ onBack }: DataManagementProps) {
               <span className="ledger-row-main">{item.filename}</span>
               <span className="ledger-row-meta">{item.size_bytes} bytes</span>
               <div className="ledger-row-actions">
-                <a href={exportDownloadUrl(item.filename)}>Download</a>
+                <ExportDownloadLink filename={item.filename} />
               </div>
             </div>
           ))}

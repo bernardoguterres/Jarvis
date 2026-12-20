@@ -160,7 +160,8 @@ def test_delete_single_message(client: TestClient) -> None:
     assert client.post(f"/api/conversations/{other['id']}/messages/{first_id}/delete").status_code == 404
 
 
-def test_deleting_a_question_also_deletes_its_reply(client: TestClient) -> None:
+def test_deleting_a_question_also_deletes_its_reply(client_with_fake_provider: TestClient) -> None:
+    client = client_with_fake_provider
     conv = client.post("/api/general/conversations", json={"title": "Turn"}).json()
     turn = client.post(
         f"/api/conversations/{conv['id']}/turns",
@@ -175,7 +176,8 @@ def test_deleting_a_question_also_deletes_its_reply(client: TestClient) -> None:
     assert client.get(f"/api/conversations/{conv['id']}/messages").json() == []
 
 
-def test_deleting_only_a_reply_keeps_the_question(client: TestClient) -> None:
+def test_deleting_only_a_reply_keeps_the_question(client_with_fake_provider: TestClient) -> None:
+    client = client_with_fake_provider
     conv = client.post("/api/general/conversations", json={"title": "Turn 2"}).json()
     client.post(
         f"/api/conversations/{conv['id']}/turns",
